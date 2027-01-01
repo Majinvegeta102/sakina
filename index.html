@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sakina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap">
 <style>
 :root{color-scheme:dark;--g:#e9c46a;--m:#9aaaa3;--l:#1f2d29}
 *{box-sizing:border-box}
@@ -47,6 +48,7 @@ audio{width:100%;height:40px}
 ul{padding-left:20px;line-height:1.9}
 .who{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .face{position:relative;flex:none;width:48px;height:48px;border-radius:24px;overflow:hidden;display:flex;align-items:center;justify-content:center;border:2px solid var(--g);color:var(--g);font-weight:600}
+.face .cal{width:100%;height:100%;fill:#fbeec4;font-family:'Aref Ruqaa','Amiri','Geeza Pro',serif;font-weight:700}
 .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
@@ -216,16 +218,29 @@ function feature(list,arabic){
   return {list:[...top,...list.filter(r=>!top.includes(r))],missing:Object.keys(arabic).length?missing:[]};
 }
 let missing=[];
+// emblème propre à chaque récitateur : couleur, forme et rosace selon son numéro
 function medal(id){
-  const h=(id*137)%360,c=`hsl(${h},55%,`,sq='<rect x="25" y="25" width="50" height="50" fill="none" stroke="#f0d28a" stroke-opacity=".55"/>';
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${c}38%)"/><stop offset="1" stop-color="${c}14%)"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${sq}<g transform="rotate(45 50 50)">${sq}</g><circle cx="50" cy="50" r="${40+id%3*3}" fill="none" stroke="#f0d28a" stroke-opacity=".35" stroke-dasharray="${1+id%4} 4"/><path d="M28 82V46Q30 26 50 17Q70 26 72 46V82Z" fill="${c}12%)" fill-opacity=".75" stroke="#f0d28a"/></svg>`;
+  const h=(id*137)%360,c=`hsl(${h},55%,`,g='#f0d28a';
+  const star=(n,R,r)=>Array.from({length:n*2},(_,k)=>{const t=k*Math.PI/n-Math.PI/2,d=k%2?r:R;return (50+d*Math.cos(t)).toFixed(1)+','+(50+d*Math.sin(t)).toFixed(1)}).join(' ');
+  const n=[8,10,12,16][Math.floor(id/6)%4];
+  const shape=['<path d="M18 84V46Q21 22 50 10Q79 22 82 46V84Z"',`<polygon points="${star(8,45,34)}"`,'<circle cx="50" cy="50" r="38"',`<polygon points="${star(6,43,37.3)}"`,'<rect x="21" y="21" width="58" height="58" rx="12" transform="rotate(45 50 50)"',`<polygon points="${star(12,44,37)}"`][id%6];
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".5" cy=".35" r=".8"><stop stop-color="${c}36%)"/><stop offset="1" stop-color="${c}12%)"/></radialGradient></defs><rect width="100" height="100" fill="url(#g)"/><polygon points="${star(n,49,39)}" fill="none" stroke="${g}" stroke-opacity=".4" stroke-width=".8"/>${shape} fill="${c}10%)" fill-opacity=".82" stroke="${g}" stroke-width="1.4"/><circle cx="50" cy="50" r="46" fill="none" stroke="${g}" stroke-opacity=".5" stroke-dasharray="${1+id%3} ${3+id%5}"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center/cover`;
 }
+// le dernier mot du nom arabe (ou « عبد … » en entier)
+const shortName=t=>{const w=(t||'').replace(/\(.*/,'').trim().split(/\s+/);return w.at(-2)==='عبد'?w.slice(-2).join(' '):w.at(-1)};
+function calligraphy(text){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),t=document.createElementNS(ns,'text');
+  svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('class','cal');
+  Object.entries({x:50,y:52,'text-anchor':'middle','dominant-baseline':'middle',direction:'rtl','font-size':Math.max(14,Math.min(28,150/text.length))}).forEach(([k,v])=>t.setAttribute(k,v));
+  t.textContent=text;svg.append(t);return svg;
+}
 function portrait(r,f){
-  f.textContent='☾';
-  f.style.background=medal(+r.key.split('-')[0]);f.style.color='#fff';
+  const id=r.key.split('-')[0],name=shortName(r.cal);
+  f.textContent='';f.append(name?calligraphy(name):'☾');
+  f.style.background=medal(+id);f.style.color='#fff';
   const img=new Image();img.alt='';img.loading='lazy';f.append(img);
-  const id=r.key.split('-')[0];img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
+  img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
 }
 const face=r=>portrait(r,$('face'));
 const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabFav','tabTools','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
@@ -602,7 +617,9 @@ get('https://api.alquran.cloud/v1/surah').then(d=>{surahs=d.data;if(opened)retur
   .catch(()=>{failed=true;list()});
 Promise.all([get('https://www.mp3quran.net/api/v3/reciters?language=fr'),get('https://www.mp3quran.net/api/v3/reciters?language=ar').catch(()=>({reciters:[]}))]).then(([d,a])=>{
   reciters=d.reciters.flatMap(r=>r.moshaf.map(m=>({key:r.id+'-'+m.id,name:r.name+' ('+m.name+')',server:m.server,list:m.surah_list.split(',').map(Number)})));
-  ({list:reciters,missing}=feature(reciters,Object.fromEntries(a.reciters.map(r=>[r.id,r.name]))));
+  const arabic=Object.fromEntries(a.reciters.map(r=>[r.id,r.name]));
+  reciters.forEach(r=>r.cal=arabic[r.key.split('-')[0]]);
+  ({list:reciters,missing}=feature(reciters,arabic));
   $('reciter').replaceChildren(...reciters.map((r,i)=>new Option(r.name,i)));
   let i=reciters.findIndex(r=>r.key===load('reciter'));
   if(i>=0&&reciters[i].list.length<114){ // choix enregistré incomplet : prendre sa version complète
