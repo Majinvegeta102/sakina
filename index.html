@@ -222,7 +222,7 @@ function medal(id){
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center/cover`;
 }
 function portrait(r,f){
-  f.textContent=r.name.replace(/\(.*/,'').trim().split(' ').slice(0,2).map(w=>w[0]).join('');
+  f.textContent='☾';
   f.style.background=medal(+r.key.split('-')[0]);f.style.color='#fff';
   const img=new Image();img.alt='';img.loading='lazy';f.append(img);
   const id=r.key.split('-')[0];img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
