@@ -130,7 +130,7 @@ nav.hold .ind{background:rgba(255,255,255,.24)}
 body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(ellipse 90% 220px at 0 calc(100% - 370px),var(--c2,#4a3a17),transparent),var(--bg,#0b1210);}
 body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #view>.cta{margin-bottom:12px}
-.verse .ph{color:var(--g);font-style:italic;font-size:17px;line-height:1.6}
+.verse .ph{font-size:18px;line-height:1.6}
 .noph .verse .ph{display:none}
 .langs{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
 .langs button{padding:0 18px;border-radius:22px;border:1px solid rgba(255,255,255,.2)}
@@ -189,7 +189,7 @@ const isPlus=load('plus',false)===true;
 const locked=()=>{const b=el('button','cta','🔒 Hors ligne : réservé à Sakina Plus');b.onclick=()=>settings();return b};
 async function saveSurah(n,r){
   const u=audioUrl(n,r);if(!u)return false;
-  await getText(n);
+  await get(textUrl(n));
   if(!offline.includes(u)){
     const r=await fetch(u);if(!r.ok)throw Error(r.status);
     await (await caches.open('audio')).put(u,r);
@@ -479,9 +479,7 @@ function playlist(i){
   };
   hero.append(add,pick,downloadList(r.list.filter(n=>surahs[n-1])));scrollTo(0,0);
 }
-const textUrl=n=>`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,fr.hamidullah,en.transliteration`;
-// sans la phonétique si elle ne répond pas (et pour les sourates téléchargées auparavant)
-const getText=n=>get(textUrl(n)).catch(()=>get(textUrl(n).replace(',en.transliteration','')));
+const textUrl=n=>`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,fr.hamidullah`;
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/ee/g,'i').replace(/oo/g,'u').replace(/(.)\1+/g,'$1').replace(/h$/,'');
 let failed=false,surahs=[],reciters=[],favs=load('favs',[]),onlyFav=false,playing=0,opened=0;
@@ -552,6 +550,88 @@ function list(){
   if(!items.length)$('view').append(el('p','muted',onlyFav?'Touche ☆ pour garder une sourate.':'Aucun résultat.'));
 }
 
+// phonétique française, calculée depuis le texte arabe (aide à la lecture pour débutants)
+const phon=(()=>{
+  const C={'ب':'b','ت':'t','ث':'th','ج':'j','ح':'ḥ','خ':'kh','د':'d','ذ':'dh','ر':'r','ز':'z','س':'s','ش':'ch','ص':'ṣ','ض':'ḍ','ط':'ṭ','ظ':'ẓ','ع':'‘','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ء':'’','أ':'’','إ':'’','ؤ':'’','ئ':'’','ة':'t'};
+  const V={'\u064E':'a','\u064F':'ou','\u0650':'i','\u064B':'an','\u064C':'oun','\u064D':'in','\u08F0':'an','\u08F1':'oun','\u08F2':'in','\u0657':'an','\u065E':'oun','\u0656':'in'};
+  const OPEN={'الم':'Alif-Lâm-Mîm','المص':'Alif-Lâm-Mîm-Ṣâd','الر':'Alif-Lâm-Râ','المر':'Alif-Lâm-Mîm-Râ','كهيعص':'Kâf-Hâ-Yâ-‘Aïn-Ṣâd','طه':'Ṭâ-Hâ','طسم':'Ṭâ-Sîn-Mîm','طس':'Ṭâ-Sîn','يس':'Yâ-Sîn','ص':'Ṣâd','حم':'Ḥâ-Mîm','عسق':'‘Aïn-Sîn-Qâf','ق':'Qâf','ن':'Noûn'};
+  const units=w=>{const u=[];for(const ch of w){
+    if(ch==='ـ')continue;
+    if(/[\u0621-\u064A\u0671]/.test(ch))u.push({c:ch,m:''});
+    else if(u.length)u.at(-1).m+=ch;
+    else u.push({c:'',m:ch})}
+    return u};
+  function word(w,start,stop){
+    const open=OPEN[w.replace(/[^\u0621-\u064A]/g,'')];
+    if(open&&/\u0653/.test(w)||/^(طه|يس)/.test(w.replace(/[^\u0621-\u064A]/g,''))&&open)return {t:open};
+    const u=units(w),has=(x,r)=>x&&r.test(x.m);
+    const vowel=x=>x&&[...x.m].map(ch=>V[ch]).find(Boolean);
+    let out='',i=0,link='';
+    // l’article et la liaison (alif wasla)
+    const w0=u.findIndex(x=>x.c==='ٱ');
+    if(w0>=0&&w0<=1){
+      const before=w0===1?word(u[0].c+u[0].m,start,false).t:'',l=u[w0+1],n=u[w0+2];
+      let lead='';
+      if(l&&l.c==='ل'&&!vowel(l)&&n){
+        const sun=has(n,/\u0651/),k=sun?C[n.c]:'l';
+        if(before)lead=before+k+'-';else if(start)lead='a'+k+'-';else link=k;
+        if(sun){i=w0+2;n.m=n.m.replace('\u0651','')}else i=w0+2;
+      }else{
+        const v=before?'':start?(has(u[w0+2],/\u064F/)?'ou':'i'):'';
+        lead=before+v;i=w0+1;
+      }
+      out=lead;
+    }
+    for(;i<u.length;i++){
+      const x=u[i],p=u[i-1],n=u[i+1],last=i===u.length-1,v=vowel(x),sh=/\u0651/.test(x.m);
+      if(/\u06DF/.test(x.m))continue;
+      let s='';
+      if(x.c==='ا'||x.c==='ى'){
+        if(v)s=v;
+        else if(/[\u064B\u08F0\u0657]/.test(p?.m||''))s='';
+        else if(/\u064E/.test(p?.m||'')&&!/â$/.test(out))s='*';
+      }else if(x.c==='آ'){if(/\u064E/.test(p?.m||''))s='*';else s=i?'’â':'â'}
+      else if(x.c==='و'&&/\u0670/.test(x.m))s='â';
+      else if(x.c==='و'&&!v&&!sh&&!/[\u0652\u06E1]/.test(x.m)&&/\u064F/.test(p?.m||''))s='~';
+      else if(x.c==='ي'&&!v&&!sh&&!/[\u0652\u06E1]/.test(x.m)&&/\u0650/.test(p?.m||''))s='^';
+      else if(x.c==='ل'&&!v&&!/[\u0652\u06E1]/.test(x.m)&&has(n,/\u0651/))s='';
+      else{
+        let c=C[x.c]||'';
+        if(c==='’'&&!out)c='';
+        if(x.c==='ة'&&last&&stop){s='h'}else{
+          if(sh&&(out||link))c+=c;
+          s=c+(v||'')}
+        if(/\u0654/.test(x.m)&&!'أإؤئء'.includes(x.c))s+='’';
+      }
+      if(s==='*')out=out.replace(/a$/,'â');
+      else if(s==='~')out=out.replace(/ou$/,'oû');
+      else if(s==='^')out=out.replace(/i$/,'î');
+      else out+=s;
+      if(/\u0670/.test(x.m)&&x.c!=='و')out=/a$/.test(out)?out.replace(/a$/,'â'):out+'â';
+      if(/\u06E5/.test(x.m))out=out.replace(/(ou)?$/,'oû');
+      if(/[\u06E6\u06E7]/.test(x.m))out=out.replace(/i?$/,'î');
+      if(/\u06E8/.test(x.m))out+='n';
+    }
+    // à la fin d’un verset on s’arrête : la dernière voyelle courte ne se prononce pas
+    if(stop){
+      const e=u.at(-1),tan=/[\u064B\u08F0\u0657]/;
+      if(u.some((x,j)=>j>=u.length-2&&tan.test(x.m))&&e.c!=='ة')out=out.replace(/an$/,'â');
+      else if(!/[اىو]/.test(e.c)||vowel(e))out=out.replace(/(oun|in|an|ou|a|i)$/,'');
+    }
+    if(w.replace(/[^\u0621-\u064A]/g,'').includes('لله'))out=out.replace(/lah/,'lâh');
+    return {t:out,link};
+  }
+  return text=>{
+    const words=text.split(/\s+/).filter(w=>/[\u0621-\u064A\u0671]/.test(w)),out=[];
+    words.forEach((w,k)=>{
+      const joined=k>0&&/^[وفبكل]?[\u064E\u0650]?ٱ/.test(w)===false&&w.startsWith('ٱ');
+      const r=word(w,k===0,k===words.length-1);
+      if(k>0&&w.startsWith('ٱ'))out[out.length-1]+=(r.link?r.link+'-':'-')+r.t;
+      else out.push(r.t);
+    });
+    const s=out.join(' ');return s.charAt(0).toUpperCase()+s.slice(1);
+  };
+})();
 // choisir ce qu’on lit sous chaque verset
 function langBar(){
   const bar=el('div','langs');bar.append(el('small','','Afficher :'));
@@ -564,12 +644,14 @@ async function read(n){
   $('title').textContent=surahs[n-1].englishName;
   $('view').replaceChildren(el('p','muted','Chargement du texte…'));scrollTo(0,0);
   try{
-    const {data}=await getText(n);
+    const {data}=await get(textUrl(n));
     if(opened!==n)return;
     $('view').replaceChildren(langBar(),downloadButton(n),el('p','muted','Traduction : Muhammad Hamidullah · Texte : AlQuran Cloud'),...data[0].ayahs.map((a,i)=>{
       const v=el('div','verse'),ar=el('p','',a.text);ar.lang='ar';ar.dir='rtl';
       v.append(el('span','vn',a.numberInSurah),ar);
-      const ph=data[2]?.ayahs[i]?.text;if(ph)v.append(el('p','ph',ph.replace(/<[^>]*>/g,'')));
+      // la basmala du début est lue à part
+      const w=a.text.split(/\s+/).filter(Boolean),head=n!==1&&n!==9&&!i&&w.length>4?4:0;
+      v.append(el('p','ph',head?phon(w.slice(0,4).join(' '))+' · '+phon(w.slice(4).join(' ')):phon(a.text)));
       v.append(el('p','muted',data[1].ayahs[i].text));return v;
     }));
   }catch{if(opened===n)$('view').replaceChildren(el('p','muted','Texte indisponible. Vérifie ta connexion et réessaie.'))}
@@ -615,7 +697,7 @@ const karaoke=(()=>{
   async function load(n,r){
     const mine=++token;
     try{
-      const [{data},times]=await Promise.all([getText(n),timing(n,r)]);
+      const [{data},times]=await Promise.all([get(textUrl(n)),timing(n,r)]);
       if(mine!==token)return;
       parts=data[0].ayahs.map((a,i)=>({ayah:i+1,words:split(a.text)}));
       // la basmala du début a son propre passage
