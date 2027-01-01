@@ -316,7 +316,6 @@ function home(){
   const more=el('button','head','Tous les récitateurs ›');more.onclick=playlists;
   const views=[top,el('h2','','Sourate du vendredi'),kahf,more,strip];
   views.push(...extras());
-  if(mine.length){const b=el('button','card cta','♫  Mes playlists ('+mine.length+')');b.onclick=playlists;views.push(b)}
   $('view').replaceChildren(...views);scrollTo(0,0);
 }
 
