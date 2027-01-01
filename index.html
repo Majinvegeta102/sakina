@@ -130,6 +130,9 @@ nav.hold .ind{background:rgba(255,255,255,.24)}
 body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(ellipse 90% 220px at 0 calc(100% - 370px),var(--c2,#4a3a17),transparent),var(--bg,#0b1210);}
 body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #view>.cta{margin-bottom:12px}
+.langs{flex-wrap:wrap}
+.langs select{width:auto;margin:0;padding:0 14px;min-height:44px}
+body.reading .again{display:inline-block;margin-top:4px;padding:0 16px;font-size:13px;color:var(--m);border-radius:22px;border:1px solid rgba(255,255,255,.18)}
 .verse .ph{font-size:18px;line-height:1.6}
 .noph .verse .ph{display:none}
 .langs{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
@@ -489,7 +492,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/ee/g,'i').replace(/oo/g,'u').replace(/(.)\1+/g,'$1').replace(/h$/,'');
 let failed=false,surahs=[],reciters=[],favs=load('favs',[]),onlyFav=false,playing=0,opened=0;
 
-const prefs={ar:30,fr:true,ph:true,auto:true,follow:true,...load('prefs',{})};
+const prefs={ar:30,fr:true,ph:true,times:3,auto:true,follow:true,...load('prefs',{})};
 const themes={emeraude:['Émeraude','#e9c46a','#14453b','#4a3a17','#0b1210'],nuit:['Nuit bleue','#8ec5ff','#1b3a6b','#2c2358','#0a0f1c'],sable:['Sable','#f0b78a','#5a3a22','#3f3424','#15100c'],prune:['Prune','#e3a6d8','#4b2150','#1f2f55','#120b15']};
 const apply=()=>{
   const t=themes[prefs.theme]||themes.emeraude;['--g','--c1','--c2','--bg'].forEach((v,i)=>document.documentElement.style.setProperty(v,t[i+1]));document.documentElement.style.setProperty('--ar',prefs.ar+'px');document.body.classList.toggle('nofr',!prefs.fr);document.body.classList.toggle('noph',!prefs.ph);save('prefs',prefs)};
@@ -527,7 +530,7 @@ function settings(){
   row('Thème',theme);row('Taille du texte arabe',size);check('Afficher la phonétique','ph');check('Afficher la traduction','fr');check('Enchaîner les sourates','auto');
   const sub=el('div','card'),btn=el('button','cta','S’abonner');
   const note=el('p','muted','');
-  const benefits=el('ul');['Écoute hors connexion des sourates et des playlists','Répétition d’un verset pour la mémorisation','Repères synchronisés sur tous tes appareils'].forEach(t=>benefits.append(el('li','',t)));note.setAttribute('aria-live','polite');
+  const benefits=el('ul');['Écoute hors connexion des sourates et des playlists','Répétition d’un verset pour la mémorisation'].forEach(t=>benefits.append(el('li','',t)));note.setAttribute('aria-live','polite');
   btn.onclick=()=>note.textContent='Le paiement n’est pas encore disponible. Rien n’a été débité.';
   sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted',isPlus?'Accès d’essai activé sur cet appareil.':'L’abonnement n’est pas encore ouvert. La lecture et l’écoute en ligne restent gratuites.'),btn,note);
   const ver=el('button','muted more','Vérifier les récitateurs');ver.onclick=check114;
@@ -644,7 +647,9 @@ function langBar(){
   const bar=el('div','langs');bar.append(el('small','','Afficher :'));
   [['ph','Phonétique'],['fr','Français']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('aria-pressed',prefs[k]);
     b.onclick=()=>{prefs[k]=!prefs[k];apply();b.setAttribute('aria-pressed',prefs[k])};bar.append(b)});
-  return bar;
+  const times=el('select');times.setAttribute('aria-label','Nombre de répétitions');
+  [3,5,10,20].forEach(x=>times.add(new Option('↻ '+x+' fois',x)));times.value=prefs.times;times.onchange=()=>{prefs.times=+times.value;save('prefs',prefs)};
+  bar.append(times);return bar;
 }
 async function read(n){
   opened=n;$('tools').hidden=false;$('search').hidden=true;document.body.classList.add('reading');star();
@@ -659,7 +664,9 @@ async function read(n){
       // la basmala du début est lue à part
       const w=a.text.split(/\s+/).filter(Boolean),head=n!==1&&n!==9&&!i&&w.length>4?4:0;
       v.append(el('p','ph',head?phon(w.slice(0,4).join(' '))+' · '+phon(w.slice(4).join(' ')):phon(a.text)));
-      v.append(el('p','muted',data[1].ayahs[i].text));return v;
+      v.append(el('p','muted',data[1].ayahs[i].text));
+      const again=el('button','again','↻ Répéter ce verset');again.onclick=()=>{if(!isPlus){settings();return}karaoke.repeat(n,i+1,prefs.times,again)};
+      v.append(again);return v;
     }));
   }catch{if(opened===n)$('view').replaceChildren(el('p','muted','Texte indisponible. Vérifie ta connexion et réessaie.'))}
 }
@@ -687,7 +694,7 @@ function play(n){
 // suivi du texte : le mot récité s’allume dans un petit encadré
 const karaoke=(()=>{
   const box=$('follow'),label=box.querySelector('small'),line=box.querySelector('div'),latin=box.querySelector('.fph'),au=$('audio');
-  let parts=[],timed=false,token=0,at=-1,shown=-1,spans=[],said=[],raf=0;
+  let parts=[],timed=false,ready=null,again=null,token=0,at=-1,shown=-1,spans=[],said=[],raf=0;
   const letters=w=>w.replace(/[^\u0621-\u064A\u0671]/g,'').length;
   const weight=w=>letters(w)+1+(w.match(/\u064E[اى]|\u0670|\u064F\u0648(?![\u064B-\u0652\u06E1])|\u0650\u064A(?![\u064B-\u0652\u06E1])|\u06E5|\u06E6/g)||[]).length+4*(w.match(/[\u0653\u0622]/g)||[]).length+(w.match(/\u0651/g)||[]).length;
   // les signes de pause restent collés au mot précédent
@@ -701,8 +708,9 @@ const karaoke=(()=>{
       return read?rows(await get(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${n}&read=${read.id}`)):[];
     }catch{return []}
   }
-  function stop(){token++;parts=[];at=shown=-1;line.replaceChildren();latin.replaceChildren();box.classList.add('empty')}
-  async function load(n,r){
+  function stop(){cancel();token++;parts=[];at=shown=-1;line.replaceChildren();latin.replaceChildren();box.classList.add('empty')}
+  function load(n,r){return ready=fetchParts(n,r)}
+  async function fetchParts(n,r){
     const mine=++token;
     try{
       const [{data},times]=await Promise.all([get(textUrl(n)),timing(n,r)]);
@@ -747,13 +755,33 @@ const karaoke=(()=>{
     [...latin.children].forEach((e,j,all)=>e.className=e===cur?'now':j<all.indexOf(cur)?'said':'');
     [[line,spans[k]],[latin,cur]].forEach(([b,e])=>{if(e)b.scrollTo({top:e.offsetTop-b.clientHeight/2+e.offsetHeight/2,behavior:'smooth'})});
   }
-  const loop=()=>{draw();raf=au.paused?0:requestAnimationFrame(loop)};
+  function cancel(){if(again){again.btn.textContent='↻ Répéter ce verset';again=null}}
+  function tick(){
+    if(!again||au.seeking||au.currentTime<again.end-.05)return;
+    if(--again.left>0){again.btn.textContent=`↻ ${again.count-again.left+1}/${again.count} · arrêter`;au.currentTime=again.start;au.play().catch(()=>{})}
+    else cancel();
+  }
+  async function repeat(n,ayah,count,btn){
+    if(again&&again.btn===btn){cancel();return}
+    cancel();
+    if(playing!==n||!au.getAttribute('src'))play(n);
+    const mine=token;await ready;
+    if(mine!==token)return;
+    const p=timed&&parts.find(x=>x.ayah===ayah);
+    if(!p){btn.textContent='Pas de minutage pour ce récitateur';return}
+    if(au.readyState<1)await new Promise(ok=>au.addEventListener('loadedmetadata',ok,{once:true}));
+    if(mine!==token)return;
+    au.currentTime=p.start;again={start:p.start,end:p.end,left:count,count,btn};
+    btn.textContent=`↻ 1/${count} · arrêter`;au.play().catch(()=>{});
+  }
+  au.addEventListener('timeupdate',tick);au.addEventListener('ended',cancel);
+  const loop=()=>{tick();draw();raf=au.paused?0:requestAnimationFrame(loop)};
   au.addEventListener('play',()=>{if(!raf)loop()});
   ['seeked','loadedmetadata','timeupdate'].forEach(e=>au.addEventListener(e,draw));
   const show=on=>{document.body.classList.toggle('following',on);$('bFollow').setAttribute('aria-pressed',on);shown=-1;draw()};
   $('bFollow').onclick=()=>{prefs.follow=!prefs.follow;save('prefs',prefs);show(prefs.follow)};
   box.classList.add('empty');
-  return {load,stop,show};
+  return {load,stop,show,repeat};
 })();
 karaoke.show(prefs.follow);
 
