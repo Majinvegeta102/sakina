@@ -223,6 +223,7 @@ function downloadButton(n){
 let mine=load('mine',[]),queue=null,qi=0,photos=load('photos',{});
 const FEATURED=[["Mishary Rashid Alafasy","مشاري راشد العفاسي"],["Maher Al-Muaiqly","ماهر المعيقلي"],["Abdul Rahman Al-Sudais","عبد الرحمن السديس"],["Saud Al-Shuraim","سعود الشريم"],["Saad Al-Ghamdi","سعد الغامدي"],["Yasser Al-Dosari","ياسر الدوسري"],["Ahmed Al-Ajmi","أحمد العجمي"],["Abu Bakr Al-Shatri","أبو بكر الشاطري"],["Hani Ar-Rifai","هاني الرفاعي"],["Nasser Al-Qatami","ناصر القطامي"],["Abdullah Awad Al-Juhany","عبد الله عواد الجهني"],["Ali Al-Hudhaify","علي الحذيفي"],["Abdullah Al-Matrood","عبد الله المطرود"],["Muhammad Ayyub","محمد أيوب"],["Abdullah Basfar","عبد الله بصفر"],["Abdul Basit Abdus Samad","عبد الباسط عبد الصمد"],["Muhammad Siddiq Al-Minshawi","محمد صديق المنشاوي"],["Mahmoud Khalil Al-Husary","محمود خليل الحصري"],["Mustafa Ismail","مصطفى إسماعيل"],["Mahmoud Ali Al-Banna","محمود علي البنا"],["Mohamed Mahmoud Al-Tablawi","محمد محمود الطبلاوي"],["Shahat Muhammad Anwar","محمد الشحات أنور"],["Muhammad Jibreel","محمد جبريل"],["Fares Abbad","فارس عباد"],["Salah Bukhatir","صلاح بو خاطر"],["Ali Jaber","علي جابر"],["Abdirashid Ali Sufi","عبد الرشيد صوفي"],["Omar Al-Qazabri","عمر القزابري"],["Younes Souilass","يونس اسويلص"],["Ahmed Al-Nufais","أحمد النفيس"],["Islam Sobhi","إسلام صبحي"],["Alzain Mohamed Ahmed","الزين محمد أحمد"],["Yassen Al-Jazairi","ياسين الجزائري"],["Abdelaziz Sheim","عبد العزيز سحيم"],["Ahmed Khedr","أحمد خضر"],["Bandar Baleela","بندر بليلة"],["Ghassan Al-Shorbagy","غسان الشوربجي"],["Raad Al-Kurdi","رعد محمد الكردي"]];
 const plain=t=>t.normalize('NFD').replace(/\p{M}/gu,'').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ـ/g,'');
+const slug=t=>t.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'');
 // place en tête les récitateurs de la liste, reconnus par leur nom arabe
 function feature(list,arabic){
   const top=[];let missing=[];
@@ -232,7 +233,7 @@ function feature(list,arabic){
     // la version la plus complète d’abord, et Hafs à égalité
     const score=r=>r.list.length*2+(/hafs|حفص/i.test(r.name)?1:0);
     const hit=found.sort((a,b)=>score(b)-score(a))[0];
-    if(hit){hit.ar=ar;top.push(hit)}else missing.push(name);
+    if(hit){hit.ar=ar;hit.slug=slug(name);top.push(hit)}else missing.push(name);
   });
   return {list:[...top,...list.filter(r=>!top.includes(r))],missing:Object.keys(arabic).length?missing:[]};
 }
@@ -259,7 +260,8 @@ function portrait(r,f){
   f.textContent='';f.append(name?calligraphy(name):'☾');
   f.style.background=medal(+id);f.style.color='#fff';
   const img=new Image();img.alt='';img.loading='lazy';f.append(img);
-  img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
+  img.onerror=()=>img.remove();
+  const file=photos[id]||(r.slug?`recitateurs/${r.slug}.jpg`:'');if(file)img.src=file;else img.remove();return f;
 }
 const face=r=>portrait(r,$('face'));
 const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabTools','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
@@ -511,7 +513,9 @@ function settings(){
   btn.onclick=()=>note.textContent='Le paiement n’est pas encore disponible. Rien n’a été débité.';
   sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted',isPlus?'Accès d’essai activé sur cet appareil.':'L’abonnement n’est pas encore ouvert. La lecture et l’écoute en ligne restent gratuites.'),btn,note);
   const ver=el('button','muted more','Vérifier les récitateurs');ver.onclick=check114;
-  $('view').replaceChildren(box,sub,ver);scrollTo(0,0);
+  const credits=el('p','muted');credits.style.whiteSpace='pre-line';
+  fetch('recitateurs/credits.txt').then(x=>x.ok?x.text():'').then(t=>{if(t.trim())credits.textContent='Crédits photos\n'+t.trim()}).catch(()=>{});
+  $('view').replaceChildren(box,sub,ver,credits);scrollTo(0,0);
 }
 
 function list(){
@@ -708,6 +712,9 @@ Promise.all([get('https://www.mp3quran.net/api/v3/reciters?language=fr'),get('ht
   const arabic=Object.fromEntries(a.reciters.map(r=>[r.id,r.name]));
   reciters.forEach(r=>r.cal=arabic[r.key.split('-')[0]]);
   ({list:reciters,missing}=feature(reciters,arabic));
+  const slugs=Object.fromEntries(reciters.filter(r=>r.slug).map(r=>[r.key.split('-')[0],r.slug]));
+  reciters.forEach(r=>r.slug=slugs[r.key.split('-')[0]]);
+  navigator.serviceWorker?.ready.then(()=>Object.values(slugs).forEach(x=>fetch(`recitateurs/${x}.jpg`).catch(()=>{})));
   const seen=new Set();
   reciters.forEach(r=>{const id=r.key.split('-')[0];if(!seen.has(id)){seen.add(id);r.name=r.name.replace(/\s*\(.*/,'')}});
   $('reciter').replaceChildren(...reciters.map((r,i)=>new Option(r.name,i)));
