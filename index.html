@@ -88,13 +88,35 @@ h1,h2{font-family:Georgia,'Times New Roman',serif}
 .head{display:block;padding:0;font-family:Georgia,serif;font-size:24px;margin:16px 0 12px}
 .tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.tiles .card{padding:12px 6px;text-align:center}.tiles b{display:block;font-size:24px;color:var(--g)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cols button{text-align:left;min-height:96px;margin:0}.cols small{display:block;margin-top:6px}
-.count{display:block;width:180px;height:180px;margin:16px auto;border-radius:90px;border:2px solid var(--g);font-size:56px;color:var(--g)}
+/* tasbih */
+.tb-back{padding:0}
+.tb-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:6px 20px;scrollbar-width:none}
+.tb-chips button{flex:none;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07)}
+.tb-chips button[aria-pressed=true],.tb-seg button[aria-pressed=true]{background:var(--g);color:#14201c;border-color:var(--g);font-weight:600}
+.tb-ar{font-family:'Amiri Quran','Amiri','Geeza Pro',serif;font-size:34px;line-height:1.8;text-align:center;margin:8px 0 0}
+.tb-name,.tb-mean,.tb-stats{text-align:center;margin:2px 0}
+.tb-name{font-weight:600}
+.tb-dial{display:block;position:relative;width:min(300px,100%);aspect-ratio:1;margin:10px auto;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tb-dial svg{width:100%;height:100%;overflow:visible}
+.tb-dial .halo{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.14);stroke-width:6}
+.tb-dial .arc{fill:none;stroke:var(--g);stroke-width:6;stroke-linecap:round;stroke-dasharray:100;transition:stroke-dashoffset .25s}
+.tb-dial .bead{fill:rgba(255,255,255,.14);transition:fill .2s}
+.tb-dial .bead.on{fill:var(--g)}
+.tb-dial .bead.now{stroke:#fff;stroke-width:2}
+.tb-dial.done .halo{fill:color-mix(in srgb,var(--g) 22%,transparent)}
+.tb-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tb-num b{font-family:Georgia,serif;font-size:76px;line-height:1;color:var(--g);font-variant-numeric:tabular-nums}
+.tb-num small{color:var(--m)}
+.tb-seg{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0}
+.tb-seg button{padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.18)}
+.tb-foot{display:flex;justify-content:center;gap:10px}
+.tb-foot button{padding:0 22px}
 nav{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 nav button{position:relative;z-index:1}nav button.on{background:none!important;box-shadow:none!important}
 nav button:active{transform:none}
 nav .ind{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:28px;pointer-events:none;will-change:transform;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.15);transition:background .2s}
 nav.hold .ind{background:rgba(255,255,255,.24)}
-body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(circle at 0 100%,var(--c2,#4a3a17),transparent 45%),var(--bg,#0b1210);}
+body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(ellipse 90% 220px at 0 calc(100% - 370px),var(--c2,#4a3a17),transparent),var(--bg,#0b1210);}
 body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #view>.cta{margin-bottom:12px}
 </style>
@@ -213,13 +235,46 @@ function note(n){
 const streak=()=>{let i=days.includes(dayKey())?0:1,c=0;while(days.includes(dayKey(i))){i++;c++}return c};
 const SETS=[['Pour le soir',[32,36,67]],['Courtes à apprendre',[103,108,112,113,114]],['Les trois dernières',[112,113,114]],['À découvrir',[12,19,55,56]]];
 
+const DHIKR=[['سُبْحَانَ ٱللَّٰهِ','SubhanAllah','Gloire à Allah'],['ٱلْحَمْدُ لِلَّٰهِ','Alhamdulillah','Louange à Allah'],['ٱللَّٰهُ أَكْبَرُ','Allahu akbar','Allah est le plus Grand'],['لَا إِلَٰهَ إِلَّا ٱللَّٰهُ','La ilaha illallah','Il n’y a de divinité qu’Allah'],['أَسْتَغْفِرُ ٱللَّٰهَ','Astaghfirullah','Je demande pardon à Allah']];
 function tasbih(){
   opened=0;mark('tabHome');$('tools').hidden=true;$('title').textContent='Tasbih';
-  let n=load('tasbih',0);
-  const back=el('button','','‹ Accueil'),b=el('button','count',n),zero=el('button','glass pill','Remettre à zéro');
-  const set=v=>{n=v;b.textContent=n;save('tasbih',n)};
-  b.setAttribute('aria-label','Compter');b.onclick=()=>{set(n+1);navigator.vibrate?.(15)};zero.onclick=()=>set(0);back.onclick=home;
-  $('view').replaceChildren(back,el('p','muted','Touche le cercle pour compter.'),b,zero);scrollTo(0,0);
+  const st=Object.assign({i:0,goal:33,prayer:false,c:[0,0,0,0,0],day:'',today:0},load('tasbih2',{}));
+  if(st.day!==dayKey()){st.day=dayKey();st.today=0}
+  const back=el('button','tb-back','‹ Accueil');back.onclick=home;
+  const chips=el('div','tb-chips'),goals=el('div','tb-seg');
+  const ar=el('p','tb-ar'),name=el('p','tb-name'),mean=el('p','muted tb-mean');ar.lang='ar';ar.dir='rtl';
+  const dial=el('button','tb-dial');dial.setAttribute('aria-label','Compter');
+  const pt=(k,r)=>{const t=k/33*2*Math.PI-Math.PI/2;return `cx="${(150+r*Math.cos(t)).toFixed(1)}" cy="${(150+r*Math.sin(t)).toFixed(1)}"`};
+  dial.innerHTML='<svg viewBox="0 0 300 300" aria-hidden="true"><circle class="halo" cx="150" cy="150" r="112"/><circle class="arc" cx="150" cy="150" r="112" pathLength="100" transform="rotate(-90 150 150)"/>'+Array.from({length:33},(_,k)=>`<circle class="bead" ${pt(k,136)} r="8"/>`).join('')+'</svg><span class="tb-num"><b></b><small></small></span>';
+  const stats=el('p','muted tb-stats');stats.setAttribute('aria-live','polite');
+  const minus=el('button','glass pill','− 1'),zero=el('button','glass pill','Remettre à zéro'),foot=el('div','tb-foot');foot.append(minus,zero);
+  const goal=()=>st.prayer?(st.i===2?34:33):st.goal;
+  let sure=0;
+  const draw=()=>{
+    const g=goal(),n=st.c[st.i],done=n&&n%g===0,step=done?g:n%g;
+    [ar.textContent,name.textContent,mean.textContent]=DHIKR[st.i];
+    dial.querySelector('b').textContent=step;dial.querySelector('small').textContent=done?'✓ objectif atteint':'sur '+g;
+    const lit=Math.round(step/g*33);
+    dial.querySelectorAll('.bead').forEach((e,k)=>{e.classList.toggle('on',k<lit);e.classList.toggle('now',k===lit-1)});
+    dial.querySelector('.arc').style.strokeDashoffset=100-step/g*100;
+    dial.classList.toggle('done',!!done);
+    stats.textContent=`Tours : ${Math.floor(n/g)} · Aujourd’hui : ${st.today}`;
+    [...chips.children].forEach((c,k)=>c.setAttribute('aria-pressed',k===st.i));
+    [...goals.children].forEach((c,k)=>c.setAttribute('aria-pressed',k===3?st.prayer:!st.prayer&&st.goal===[33,99,100][k]));
+    zero.textContent=sure?'Confirmer ?':'Remettre à zéro';save('tasbih2',st)};
+  DHIKR.forEach((d,k)=>{const c=el('button','',d[1]);c.onclick=()=>{st.i=k;sure=0;draw()};chips.append(c)});
+  ['33','99','100','Après la prière'].forEach((t,k)=>{const c=el('button','',t);c.onclick=()=>{
+    st.prayer=k===3;if(k<3)st.goal=[33,99,100][k];else{st.i=0;st.c[0]=st.c[1]=st.c[2]=0}sure=0;draw()};goals.append(c)});
+  let next=0;
+  dial.onclick=()=>{
+    if(next)return;sure=0;st.c[st.i]++;st.today++;
+    const done=st.c[st.i]%goal()===0;navigator.vibrate?.(done?[40,60,40]:15);draw();
+    dial.animate?.([{transform:'scale(.95)'},{transform:'scale(1)'}],{duration:180,easing:'ease-out'});
+    // après la prière : 33, 33 puis 34
+    if(done&&st.prayer&&st.i<2)next=setTimeout(()=>{next=0;st.i++;draw()},700)};
+  minus.onclick=()=>{if(st.c[st.i]){st.c[st.i]--;st.today=Math.max(0,st.today-1)}sure=0;draw()};
+  zero.onclick=()=>{if(sure){st.c[st.i]=0;sure=0}else sure=1;draw()};
+  $('view').replaceChildren(back,chips,ar,name,mean,dial,stats,goals,foot);draw();scrollTo(0,0);
 }
 
 async function verse(box){
