@@ -124,10 +124,39 @@ const get=async u=>{
   }catch(e){const hit=window.caches&&await caches.match(u);if(hit)return hit.json();throw e}
 };
 let offline=load('offline',[]),blobUrl='';
+// Accès Plus : pas de paiement pour l’instant, ?plus=test l’active sur un appareil pour les essais
+const q=new URLSearchParams(location.search).get('plus');
+if(q==='test')save('plus',true);if(q==='off')save('plus',false);
+const isPlus=load('plus',false)===true;
+const locked=()=>{const b=el('button','cta','🔒 Hors ligne : réservé à Sakina Plus');b.onclick=()=>settings();return b};
+async function saveSurah(n){
+  const u=audioUrl(n);if(!u)return false;
+  await get(textUrl(n));
+  if(!offline.includes(u)){
+    const r=await fetch(u);if(!r.ok)throw Error(r.status);
+    await (await caches.open('audio')).put(u,r);
+    offline=[...new Set([...offline,u])];save('offline',offline);
+  }
+  return true;
+}
+function downloadList(items){
+  if(!isPlus)return locked();
+  const b=el('button','cta','Télécharger la playlist pour hors ligne');
+  if(items.length&&items.every(n=>offline.includes(audioUrl(n))))b.textContent='✓ Playlist disponible hors ligne';
+  b.onclick=async()=>{
+    if(!items.length){b.textContent='Ajoute d’abord des sourates';return}
+    if(!window.caches){b.textContent='Disponible sur le site en ligne (HTTPS)';return}
+    b.disabled=true;let ok=0,done=0;
+    for(const n of [...items]){b.textContent=`Téléchargement ${++done}/${items.length}…`;try{if(await saveSurah(n))ok++}catch{}}
+    b.textContent=ok===items.length?'✓ Playlist disponible hors ligne':`${ok}/${items.length} téléchargées, touche pour réessayer`;b.disabled=false;
+  };
+  return b;
+}
 const audioUrl=n=>{const r=reciters[$('reciter').value];return r&&r.list.includes(n)?r.server+String(n).padStart(3,'0')+'.mp3':null};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function downloadButton(n){
+  if(!isPlus)return locked();
   const b=el('button','cta',''),url=audioUrl(n);
   const label=()=>b.textContent=offline.includes(audioUrl(n))?'✓ Disponible hors ligne':'Télécharger pour hors ligne';
   label();
@@ -136,12 +165,7 @@ function downloadButton(n){
     if(!window.caches){b.textContent='Disponible une fois le site en ligne (HTTPS)';return}
     if(!u){b.textContent='Choisis un récitateur qui a cette sourate';return}
     b.disabled=true;b.textContent='Téléchargement…';
-    try{
-      await get(textUrl(n));
-      const r=await fetch(u);if(!r.ok)throw Error(r.status);
-      await (await caches.open('audio')).put(u,r);
-      offline=[...new Set([...offline,u])];save('offline',offline);label();
-    }catch{b.textContent='Échec du téléchargement, réessaie'}
+    try{await saveSurah(n);label()}catch{b.textContent='Échec du téléchargement, réessaie'}
     b.disabled=false;
   };
   return b;
@@ -274,7 +298,7 @@ function myList(k){
   surahs.filter(x=>!p.items.includes(x.number)).forEach(x=>pick.add(new Option(x.number+'. '+x.englishName,x.number)));
   pick.onchange=()=>{if(pick.value){p.items.push(+pick.value);keep();myList(k)}};
   let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent='Touche encore pour confirmer';return}mine.splice(k,1);keep();playlists()};
-  $('view').replaceChildren(back,all,el('p','muted','Récitateur : '+(reciters[$('reciter').value]?.name||'—')),pick,...p.items.filter(n=>surahs[n-1]).map(n=>{
+  $('view').replaceChildren(back,all,downloadList(p.items),el('p','muted','Récitateur : '+(reciters[$('reciter').value]?.name||'—')),pick,...p.items.filter(n=>surahs[n-1]).map(n=>{
     const row=el('div','row'),b=surahButton(n),x=el('button','fav','✕');b.onclick=()=>start(n);
     x.setAttribute('aria-label','Retirer '+surahs[n-1].englishName);x.onclick=()=>{p.items=p.items.filter(v=>v!==n);if(queue)queue=p.items;keep();myList(k)};
     row.append(b,x);return row;
@@ -297,7 +321,7 @@ function playlist(i){
       photos[r.key.split('-')[0]]=c.toDataURL('image/jpeg',.8);save('photos',photos);playlist(i);face(r);
     }catch{add.textContent='Photo illisible, essaie une autre'}
   };
-  hero.append(add,pick);scrollTo(0,0);
+  hero.append(add,pick,downloadList(r.list.filter(n=>surahs[n-1])));scrollTo(0,0);
 }
 const textUrl=n=>`https://api.alquran.cloud/v1/surah/${n}/editions/quran-uthmani,fr.hamidullah`;
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -322,9 +346,9 @@ function settings(){
   row('Thème',theme);row('Taille du texte arabe',size);check('Afficher la traduction','fr');check('Enchaîner les sourates','auto');
   const sub=el('div','card'),btn=el('button','cta','S’abonner');
   const note=el('p','muted','');
-  const benefits=el('ul');['Écoute hors connexion (ouverte à tous pendant les essais)','Répétition d’un verset pour la mémorisation','Repères synchronisés sur tous tes appareils'].forEach(t=>benefits.append(el('li','',t)));note.setAttribute('aria-live','polite');
+  const benefits=el('ul');['Écoute hors connexion des sourates et des playlists','Répétition d’un verset pour la mémorisation','Repères synchronisés sur tous tes appareils'].forEach(t=>benefits.append(el('li','',t)));note.setAttribute('aria-live','polite');
   btn.onclick=()=>note.textContent='Le paiement n’est pas encore disponible. Rien n’a été débité.';
-  sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted','Avantages prévus, bientôt disponibles. La lecture et l’écoute restent gratuites.'),btn,note);
+  sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted',isPlus?'Accès d’essai activé sur cet appareil.':'L’abonnement n’est pas encore ouvert. La lecture et l’écoute en ligne restent gratuites.'),btn,note);
   const r=reciters[$('reciter').value];
   if(r)box.append(el('p','muted',`Photo de ${r.name} : recitateurs/${r.key.split('-')[0]}.jpg`));
   $('view').replaceChildren(box,sub);scrollTo(0,0);
@@ -370,7 +394,7 @@ function play(n){
   if(!r.list.includes(n)){$('audio').removeAttribute('src');$('audio').load();$('now').textContent='Ce récitateur n’a pas cette sourate';return}
   const url=audioUrl(n),start=src=>{$('audio').src=src;$('audio').play().catch(()=>{})};
   $('now').textContent=surahs[n-1].englishName+' · '+r.name;
-  if(!offline.includes(url))return start(url);
+  if(!isPlus||!offline.includes(url))return start(url);
   caches.match(url).then(async hit=>{
     const blob=hit&&await hit.blob();if(playing!==n)return;
     if(blobUrl)URL.revokeObjectURL(blobUrl);
