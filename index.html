@@ -180,7 +180,10 @@ function feature(list,arabic){
   const top=[];let missing=[];
   FEATURED.forEach(([name,ar])=>{
     const w=plain(ar).split(' ').map(x=>x.replace(/^ال/,'')),first=w[0],last=w.at(-1);
-    const hit=list.find(r=>{if(top.includes(r))return false;const t=plain(arabic[r.key.split('-')[0]]||'').replace(/ /g,'');return t.includes(first)&&t.includes(last)});
+    const found=list.filter(r=>{if(top.includes(r))return false;const t=plain(arabic[r.key.split('-')[0]]||'').replace(/ /g,'');return t.includes(first)&&t.includes(last)});
+    // la version la plus complète d’abord, et Hafs à égalité
+    const score=r=>r.list.length*2+(/hafs|حفص/i.test(r.name)?1:0);
+    const hit=found.sort((a,b)=>score(b)-score(a))[0];
     if(hit){hit.ar=ar;top.push(hit)}else missing.push(name);
   });
   return {list:[...top,...list.filter(r=>!top.includes(r))],missing:Object.keys(arabic).length?missing:[]};
@@ -514,7 +517,12 @@ Promise.all([get('https://www.mp3quran.net/api/v3/reciters?language=fr'),get('ht
   reciters=d.reciters.flatMap(r=>r.moshaf.map(m=>({key:r.id+'-'+m.id,name:r.name+' ('+m.name+')',server:m.server,list:m.surah_list.split(',').map(Number)})));
   ({list:reciters,missing}=feature(reciters,Object.fromEntries(a.reciters.map(r=>[r.id,r.name]))));
   $('reciter').replaceChildren(...reciters.map((r,i)=>new Option(r.name,i)));
-  const i=reciters.findIndex(r=>r.key===load('reciter'));if(i>=0)$('reciter').value=i;
+  let i=reciters.findIndex(r=>r.key===load('reciter'));
+  if(i>=0&&reciters[i].list.length<114){ // choix enregistré incomplet : prendre sa version complète
+    const full=reciters.findIndex(r=>r.list.length===114&&r.key.split('-')[0]===reciters[i].key.split('-')[0]);
+    if(full>=0){i=full;save('reciter',reciters[i].key)}
+  }
+  if(i>=0)$('reciter').value=i;
   face(reciters[$('reciter').value]);
   if($('tabHome').className&&!opened)home();
 }).catch(()=>$('reciter').replaceChildren(new Option('Récitateurs indisponibles')));
