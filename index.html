@@ -155,10 +155,8 @@ body.reading.following #follow:not(.empty){display:block}
 #follow .fph span{transform:none;text-shadow:none}
 #follow .fph span.now{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .noph #follow .fph{display:none}
-#follow .sync{display:flex;justify-content:space-between;margin:2px 0 -6px}
-#player #follow .sync button{font-size:11px;min-height:32px;color:var(--m)}
 #bFollow[aria-pressed=true]{color:var(--g)}
-body.reading.following{padding-bottom:540px}
+body.reading.following{padding-bottom:500px}
 </style>
 </head>
 <body>
@@ -171,7 +169,7 @@ body.reading.following{padding-bottom:540px}
 <input id="search" type="search" placeholder="Nom ou numéro de sourate" aria-label="Rechercher">
 </div>
 <main id="view"><p class="muted">Chargement…</p></main>
-<div id="player" class="glass idle"><div id="follow" aria-label="Suivi du texte"><small></small><div lang="ar" dir="rtl"></div><div class="fph"></div><p class="sync"><button id="later">◀ Trop en avance</button><button id="sooner">Trop en retard ▶</button></p></div><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
+<div id="player" class="glass idle"><div id="follow" aria-label="Suivi du texte"><small></small><div lang="ar" dir="rtl"></div><div class="fph"></div></div><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
 <button id="speed" aria-label="Vitesse">1x</button><button id="rw" aria-label="Reculer de 10 secondes">↺10</button><button id="prev" aria-label="Sourate précédente"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 12l10-7v14zM1 12l10-7v14z"/></svg></button>
 <button id="pp" aria-label="Lecture ou pause">▶</button><button id="next" aria-label="Sourate suivante"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 12L3 19V5zM23 12l-10 7V5z"/></svg></button><button id="fw" aria-label="Avancer de 10 secondes">10↻</button></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
@@ -720,7 +718,7 @@ const karaoke=(()=>{
   }
   function draw(){
     if(!parts.length||!document.body.classList.contains('following'))return;
-    let now=Math.max(0,au.currentTime+(prefs.lead||0)),i=0,frac=0;
+    let now=au.currentTime,i=0,frac=0;
     if(timed){
       while(i<parts.length-1&&now>=parts[i+1].start)i++;
       frac=(now-parts[i].start)/(parts[i].end-parts[i].start||1);
@@ -749,8 +747,6 @@ const karaoke=(()=>{
     [...latin.children].forEach((e,j,all)=>e.className=e===cur?'now':j<all.indexOf(cur)?'said':'');
     [[line,spans[k]],[latin,cur]].forEach(([b,e])=>{if(e)b.scrollTo({top:e.offsetTop-b.clientHeight/2+e.offsetHeight/2,behavior:'smooth'})});
   }
-  const nudge=d=>{prefs.lead=Math.max(-10,Math.min(10,(prefs.lead||0)+d));save('prefs',prefs);draw()};
-  $('later').onclick=()=>nudge(-.5);$('sooner').onclick=()=>nudge(.5);
   const loop=()=>{draw();raf=au.paused?0:requestAnimationFrame(loop)};
   au.addEventListener('play',()=>{if(!raf)loop()});
   ['seeked','loadedmetadata','timeupdate'].forEach(e=>au.addEventListener(e,draw));
