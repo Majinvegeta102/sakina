@@ -371,6 +371,26 @@ const themes={emeraude:['Émeraude','#e9c46a','#14453b','#4a3a17','#0b1210'],nui
 const apply=()=>{
   const t=themes[prefs.theme]||themes.emeraude;['--g','--c1','--c2','--bg'].forEach((v,i)=>document.documentElement.style.setProperty(v,t[i+1]));document.documentElement.style.setProperty('--ar',prefs.ar+'px');document.body.classList.toggle('nofr',!prefs.fr);save('prefs',prefs)};
 
+// teste qu’un fichier audio répond
+const probe=url=>new Promise(done=>{const a=new Audio(),end=ok=>{clearTimeout(t);a.onloadedmetadata=a.onerror=null;a.removeAttribute('src');a.load();done(ok)},t=setTimeout(()=>end(false),12000);a.preload='metadata';a.onloadedmetadata=()=>end(true);a.onerror=()=>end(false);a.src=url});
+function check114(){
+  opened=0;$('tools').hidden=true;$('title').textContent='Vérification';
+  const best={};reciters.forEach(r=>{const id=r.key.split('-')[0];if(!best[id]||r.list.length>best[id].list.length)best[id]=r});
+  const all=Object.values(best).filter(r=>r.ar),count=r=>new Set(r.list.filter(n=>n>0&&n<115)).size;
+  all.sort((a,b)=>count(a)-count(b));
+  const full=all.filter(r=>count(r)===114).length;
+  const head=el('p','',reciters.length?`${full} récitateurs sur ${all.length} de ta liste ont les 114 sourates.`:'La liste des récitateurs n’est pas chargée. Recharge la page.');
+  const box=el('div','card'),states=[];
+  all.forEach(r=>{const line=el('p','',`${count(r)===114?'✅':'⚠️'} ${r.name.replace(/ \(.*/,'')} : ${count(r)}/114`),st=el('span','muted','');line.append(st);box.append(line);states.push([r,st])});
+  const btn=el('button','cta','Tester l’audio');
+  btn.onclick=async()=>{btn.disabled=true;let bad=0;
+    for(const [r,st] of states){if(!btn.isConnected)return;st.textContent=' · test…';
+      const tests=[r.list[0],r.list[r.list.length>>1],r.list.at(-1)];
+      const ok=(await Promise.all(tests.map(n=>probe(audioUrl(n,r))))).filter(Boolean).length;
+      if(ok<3)bad++;st.textContent=ok===3?' · audio OK':` · ${3-ok} fichier(s) sur 3 sans réponse`}
+    btn.textContent=bad?`Terminé : ${bad} à revoir`:'✓ Tout répond'};
+  $('view').replaceChildren(head,el('p','muted','Le test audio essaie 3 sourates par récitateur.'),btn,box,...(missing.length?[el('p','muted','Introuvables chez MP3Quran : '+missing.join(', ')+'.')]:[]));scrollTo(0,0);
+}
 function settings(){
   opened=0;$('tools').hidden=true;$('title').textContent='Réglages';
   mark('tabSet');
@@ -389,7 +409,8 @@ function settings(){
   sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted',isPlus?'Accès d’essai activé sur cet appareil.':'L’abonnement n’est pas encore ouvert. La lecture et l’écoute en ligne restent gratuites.'),btn,note);
   const r=reciters[$('reciter').value];
   if(r)box.append(el('p','muted',`Photo de ${r.name} : recitateurs/${r.key.split('-')[0]}.jpg`));
-  $('view').replaceChildren(box,sub);scrollTo(0,0);
+  const ver=el('button','cta','Vérifier les récitateurs');ver.onclick=check114;
+  $('view').replaceChildren(box,ver,sub);scrollTo(0,0);
 }
 
 function list(){
