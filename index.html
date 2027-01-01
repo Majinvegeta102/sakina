@@ -76,6 +76,7 @@ nav button::before{font-size:20px;line-height:1.1}
 #tabHome::before{content:'⌂'}#tabAll::before{content:'☰'}#tabPl::before{content:'♫'}#tabFav::before{content:'☆'}#tabSet::before{content:'⚙︎'}
 body{padding-bottom:280px}
 #player{bottom:calc(84px + env(safe-area-inset-bottom))}
+body:not(.reading) #player.idle{display:none}
 body.reading #player{bottom:calc(12px + env(safe-area-inset-bottom))}
 h1,h2{font-family:Georgia,'Times New Roman',serif}
 .banner{margin:0 -20px 24px;padding:24px 24px 36px;text-align:center;border-radius:0 0 50% 50%/0 0 48px 48px;background:radial-gradient(circle at 50% 75%,color-mix(in srgb,var(--g) 55%,transparent),transparent 60%),linear-gradient(180deg,var(--c1,#14453b),var(--c2,#4a3a17))}
@@ -107,7 +108,7 @@ body{background:transparent!important}html{background:var(--bg,#0b1210)}
 <input id="search" type="search" placeholder="Nom ou numéro de sourate" aria-label="Rechercher">
 </div>
 <main id="view"><p class="muted">Chargement…</p></main>
-<div id="player" class="glass"><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite">Choisis une sourate</div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
+<div id="player" class="glass idle"><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
 <button id="speed" aria-label="Vitesse">1x</button><button id="rw" aria-label="Reculer de 10 secondes">↺10</button><button id="prev" aria-label="Sourate précédente"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 12l10-7v14zM1 12l10-7v14z"/></svg></button>
 <button id="pp" aria-label="Lecture ou pause">▶</button><button id="next" aria-label="Sourate suivante"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 12L3 19V5zM23 12l-10 7V5z"/></svg></button><button id="fw" aria-label="Avancer de 10 secondes">10↻</button></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
@@ -448,7 +449,7 @@ async function read(n){
 
 function play(n){
   let r=reciters[$('reciter').value],swapped='';
-  playing=n;save('last',n);note(n);
+  playing=n;save('last',n);note(n);$('player').classList.remove('idle');
   if(!r){$('now').textContent='Récitateurs indisponibles';return}
   if(!r.list.includes(n)){
     const i=reciters.findIndex(x=>x.list.includes(n));
