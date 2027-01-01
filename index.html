@@ -125,6 +125,10 @@ nav.hold .ind{background:rgba(255,255,255,.24)}
 body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(ellipse 90% 220px at 0 calc(100% - 370px),var(--c2,#4a3a17),transparent),var(--bg,#0b1210);}
 body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #view>.cta{margin-bottom:12px}
+#seg{display:flex;gap:4px;padding:4px;margin-bottom:10px;border-radius:26px;background:rgba(255,255,255,.07)}
+#seg button{flex:1;border-radius:22px}
+#seg button[aria-pressed=true]{background:var(--g);color:#14201c;font-weight:600}
+.more{display:block;margin:12px auto;padding:0 22px}
 #follow{display:none;position:relative;max-height:128px;overflow:hidden;margin:-2px 0 10px;padding:8px 12px;text-align:center;border-radius:20px;border:1px solid color-mix(in srgb,var(--g) 40%,transparent);background:rgba(0,0,0,.28)}
 body.reading.following #follow:not(.empty){display:block}
 #follow small{display:block;font-size:11px}
@@ -138,9 +142,10 @@ body.reading.following{padding-bottom:460px}
 </head>
 <body>
 <button id="back" aria-label="Retour">‹</button>
-<nav class="glass" aria-label="Menu"><button id="tabHome" class="on">Accueil</button><button id="tabAll">Sourates</button><button id="tabPl">Playlists</button><button id="tabFav">Repères</button><button id="tabTools">Outils</button><button id="tabSet">Réglages</button></nav>
+<nav class="glass" aria-label="Menu"><button id="tabHome" class="on">Accueil</button><button id="tabAll">Sourates</button><button id="tabPl">Playlists</button><button id="tabTools">Outils</button><button id="tabSet">Réglages</button></nav>
 <h1 id="title">Sakina</h1>
 <div id="tools">
+<div id="seg"><button id="segAll">Toutes</button><button id="segFav">★ Repères</button></div>
 <select id="reciter" aria-label="Récitateur"><option>Chargement des récitateurs…</option></select>
 <input id="search" type="search" placeholder="Nom ou numéro de sourate" aria-label="Rechercher">
 </div>
@@ -252,7 +257,7 @@ function portrait(r,f){
   img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
 }
 const face=r=>portrait(r,$('face'));
-const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabFav','tabTools','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
+const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabTools','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
 
 const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('fr-CA')};
 let days=load('days',[]),recent=load('recent',[]),timer=0,sleepFor=0;
@@ -305,22 +310,10 @@ function tasbih(){
   $('view').replaceChildren(back,chips,ar,name,mean,dial,stats,goals,foot);draw();scrollTo(0,0);
 }
 
-async function verse(box){
-  const n=1+Math.floor(Date.parse(dayKey())/864e5)%6236;
-  try{const {data}=await get(`https://api.alquran.cloud/v1/ayah/${n}/editions/quran-uthmani,fr.hamidullah`);
-    const ar=el('p','',data[0].text);ar.lang='ar';ar.dir='rtl';ar.style.cssText='font-size:24px;line-height:2;margin:8px 0';
-    const open=el('button','','Lire la sourate ›');open.onclick=()=>read(data[0].surah.number);
-    box.replaceChildren(el('small','','Verset du jour · '+data[0].surah.englishName+' '+data[0].numberInSurah),ar,el('p','muted',data[1].text),open);
-  }catch{box.replaceChildren(el('small','','Verset du jour indisponible pour le moment.'))}
-}
-
 function extras(){
-  const stats=el('div','tiles');
-  [[streak(),'jours de suite'],[favs.length,'repères'],[offline.length,'hors ligne']].forEach(([v,t])=>{const c=el('div','card');c.append(el('b','',v),el('small','',t));stats.append(c)});
-  const day=el('div','card');day.append(el('small','','Verset du jour…'));verse(day);
   const cols=el('div','cols');
   SETS.forEach(([t,l])=>{const b=el('button','card');b.append(el('span','',t),el('small','',l.length+' sourates · écouter'));b.onclick=()=>{queue=l;play(l[0]);read(l[0])};cols.append(b)});
-  const out=[stats,day];
+  const out=[];
   const last=recent.filter(n=>surahs[n-1]);
   if(last.length)out.push(el('h2','','Écoutées récemment'),...last.map(n=>{const row=el('div','row'),b=surahButton(n);b.onclick=()=>{queue=null;play(n);read(n)};row.append(b);return row}));
   out.push(el('h2','','Collections'),cols);
@@ -358,12 +351,14 @@ function playlists(){
   opened=0;mark('tabPl');$('tools').hidden=true;$('title').textContent='Playlists';
   if(!reciters.length){$('view').replaceChildren(el('p','muted','Récitateurs pas encore chargés. Réessaie dans un instant.'));return}
   const q=el('input'),grid=el('div','grid');q.type='search';q.placeholder='Chercher un récitateur';q.setAttribute('aria-label',q.placeholder);
-  const draw=()=>grid.replaceChildren(...reciters.map((r,i)=>[r,i]).filter(([r])=>(r.name+' '+(r.ar||'')).toLowerCase().includes(q.value.trim().toLowerCase())).map(([r,i])=>{
+  let every=!reciters.some(r=>r.ar);
+  const more=el('button','glass pill more','Voir tous les récitateurs');
+  const draw=()=>{const t=q.value.trim().toLowerCase();more.hidden=every||!!t;
+  grid.replaceChildren(...reciters.map((r,i)=>[r,i]).filter(([r])=>t?(r.name+' '+(r.cal||'')).toLowerCase().includes(t):every||r.ar).map(([r,i])=>{
     const c=el('button','card tile'),f=el('span','face big');f.setAttribute('aria-hidden','true');
-    const ar=el('span','',r.ar||'');ar.lang='ar';ar.dir='rtl';
-    c.append(portrait(r,f),el('span','',r.name),ar,el('small','',r.list.length+' sourates'));c.onclick=()=>playlist(i);return c;
-  }));
-  q.oninput=draw;draw();$('view').replaceChildren(myBlock(),el('h2','','Récitateurs'),q,grid,...(missing.length?[el('p','muted','De ta liste, non trouvés chez MP3Quran : '+missing.join(', ')+'.')]:[]));scrollTo(0,0);
+    c.append(portrait(r,f),el('span','',r.name),el('small','',r.list.length+' sourates'));c.onclick=()=>playlist(i);return c;
+  }))};
+  more.onclick=()=>{every=true;draw()};q.oninput=draw;draw();$('view').replaceChildren(myBlock(),el('h2','','Récitateurs'),q,grid,more);scrollTo(0,0);
 }
 
 function surahButton(n){
@@ -497,15 +492,13 @@ function settings(){
   const benefits=el('ul');['Écoute hors connexion des sourates et des playlists','Répétition d’un verset pour la mémorisation','Repères synchronisés sur tous tes appareils'].forEach(t=>benefits.append(el('li','',t)));note.setAttribute('aria-live','polite');
   btn.onclick=()=>note.textContent='Le paiement n’est pas encore disponible. Rien n’a été débité.';
   sub.append(el('h2','','Sakina Plus'),el('p','','5 € par mois'),benefits,el('p','muted',isPlus?'Accès d’essai activé sur cet appareil.':'L’abonnement n’est pas encore ouvert. La lecture et l’écoute en ligne restent gratuites.'),btn,note);
-  const r=reciters[$('reciter').value];
-  if(r)box.append(el('p','muted',`Photo de ${r.name} : recitateurs/${r.key.split('-')[0]}.jpg`));
-  const ver=el('button','cta','Vérifier les récitateurs');ver.onclick=check114;
-  $('view').replaceChildren(box,ver,sub);scrollTo(0,0);
+  const ver=el('button','muted more','Vérifier les récitateurs');ver.onclick=check114;
+  $('view').replaceChildren(box,sub,ver);scrollTo(0,0);
 }
 
 function list(){
-  mark(onlyFav?'tabFav':'tabAll');
-  opened=0;$('tools').hidden=false;$('title').textContent=onlyFav?'Repères':'Sakina';
+  mark('tabAll');$('segAll').setAttribute('aria-pressed',!onlyFav);$('segFav').setAttribute('aria-pressed',onlyFav);
+  opened=0;$('tools').hidden=false;$('title').textContent='Sourates';
   if(!surahs.length){$('view').replaceChildren(el('p','muted',failed?'La liste n’a pas pu être chargée. Ouvre le site en ligne dans Safari puis recharge la page.':'Chargement des sourates…'));return}
   const q=norm($('search').value);
   const items=surahs.filter(s=>(!onlyFav||favs.includes(s.number))&&(!q||String(s.number)===q||norm(s.englishName).includes(q)||s.name.normalize('NFD').replace(/\p{M}/gu,'').includes($('search').value.trim())));
@@ -684,19 +677,21 @@ nav.onpointerup=()=>drop(true);
 nav.onpointercancel=()=>drop(false);
 nav.oncontextmenu=e=>e.preventDefault();
 $('tabAll').onclick=()=>tab(false);
-$('tabFav').onclick=()=>tab(true);
+$('segAll').onclick=()=>tab(false);$('segFav').onclick=()=>tab(true);
 $('search').oninput=list;
 $('reciter').onchange=()=>{save('reciter',reciters[$('reciter').value].key);face(reciters[$('reciter').value]);if(playing)play(playing)};
 $('audio').onended=()=>{if(prefs.auto)neighbour(1)};
 $('audio').onerror=()=>{if($('audio').src)$('now').textContent='Audio indisponible, essaie un autre récitateur'};
 
-get('https://api.alquran.cloud/v1/surah').then(d=>{surahs=d.data;if(opened)return;if($('tabHome').className)home();else if($('tabAll').className||$('tabFav').className)list()})
+get('https://api.alquran.cloud/v1/surah').then(d=>{surahs=d.data;if(opened)return;if($('tabHome').className)home();else if$('tabAll').classNamelist()})
   .catch(()=>{failed=true;list()});
 Promise.all([get('https://www.mp3quran.net/api/v3/reciters?language=fr'),get('https://www.mp3quran.net/api/v3/reciters?language=ar').catch(()=>({reciters:[]}))]).then(([d,a])=>{
   reciters=d.reciters.flatMap(r=>r.moshaf.map(m=>({key:r.id+'-'+m.id,name:r.name+' ('+m.name+')',server:m.server,list:m.surah_list.split(',').map(Number)})));
   const arabic=Object.fromEntries(a.reciters.map(r=>[r.id,r.name]));
   reciters.forEach(r=>r.cal=arabic[r.key.split('-')[0]]);
   ({list:reciters,missing}=feature(reciters,arabic));
+  const seen=new Set();
+  reciters.forEach(r=>{const id=r.key.split('-')[0];if(!seen.has(id)){seen.add(id);r.name=r.name.replace(/\s*\(.*/,'')}});
   $('reciter').replaceChildren(...reciters.map((r,i)=>new Option(r.name,i)));
   let i=reciters.findIndex(r=>r.key===load('reciter'));
   if(i>=0&&reciters[i].list.length<114){ // choix enregistré incomplet : prendre sa version complète
