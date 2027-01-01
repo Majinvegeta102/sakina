@@ -125,6 +125,15 @@ nav.hold .ind{background:rgba(255,255,255,.24)}
 body::before{content:'';position:fixed;inset:-150px 0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,var(--c1,#14453b),transparent 45%),radial-gradient(ellipse 90% 220px at 0 calc(100% - 370px),var(--c2,#4a3a17),transparent),var(--bg,#0b1210);}
 body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #view>.cta{margin-bottom:12px}
+#follow{display:none;position:relative;max-height:128px;overflow:hidden;margin:-2px 0 10px;padding:8px 12px;text-align:center;border-radius:20px;border:1px solid color-mix(in srgb,var(--g) 40%,transparent);background:rgba(0,0,0,.28)}
+body.reading.following #follow:not(.empty){display:block}
+#follow small{display:block;font-size:11px}
+#follow div{font-family:'Amiri Quran','Amiri','Geeza Pro',serif;font-size:27px;line-height:1.9}
+#follow span{display:inline-block;color:rgba(242,244,238,.35);transition:color .2s,transform .2s,text-shadow .2s}
+#follow span.said{color:#f2f4ee}
+#follow span.now{color:var(--g);transform:scale(1.14);text-shadow:0 0 14px color-mix(in srgb,var(--g) 70%,transparent)}
+#bFollow[aria-pressed=true]{color:var(--g)}
+body.reading.following{padding-bottom:460px}
 </style>
 </head>
 <body>
@@ -136,12 +145,12 @@ body{background:transparent!important}html{background:var(--bg,#0b1210)}
 <input id="search" type="search" placeholder="Nom ou numéro de sourate" aria-label="Rechercher">
 </div>
 <main id="view"><p class="muted">Chargement…</p></main>
-<div id="player" class="glass idle"><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
+<div id="player" class="glass idle"><div id="follow" aria-label="Suivi du texte"><small></small><div lang="ar" dir="rtl"></div></div><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
 <button id="speed" aria-label="Vitesse">1x</button><button id="rw" aria-label="Reculer de 10 secondes">↺10</button><button id="prev" aria-label="Sourate précédente"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 12l10-7v14zM1 12l10-7v14z"/></svg></button>
 <button id="pp" aria-label="Lecture ou pause">▶</button><button id="next" aria-label="Sourate suivante"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 12L3 19V5zM23 12l-10 7V5z"/></svg></button><button id="fw" aria-label="Avancer de 10 secondes">10↻</button></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
 <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
-<div class="full ctl"><button id="bFind" aria-label="Chercher une sourate">⌕</button><button id="bFav" aria-label="Repère">☆</button><button id="bFr" aria-label="Afficher ou masquer la traduction">☰</button><button id="bSize" aria-label="Taille du texte">Aa</button></div>
+<div class="full ctl"><button id="bFind" aria-label="Chercher une sourate">⌕</button><button id="bFav" aria-label="Repère">☆</button><button id="bFr" aria-label="Afficher ou masquer la traduction">☰</button><button id="bSize" aria-label="Taille du texte">Aa</button><button id="bFollow" aria-label="Suivre le texte">❝</button></div>
 <audio id="audio" preload="none"></audio></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -447,7 +456,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/ee/g,'i').replace(/oo/g,'u').replace(/(.)\1+/g,'$1').replace(/h$/,'');
 let failed=false,surahs=[],reciters=[],favs=load('favs',[]),onlyFav=false,playing=0,opened=0;
 
-const prefs={ar:30,fr:true,auto:true,...load('prefs',{})};
+const prefs={ar:30,fr:true,auto:true,follow:true,...load('prefs',{})};
 const themes={emeraude:['Émeraude','#e9c46a','#14453b','#4a3a17','#0b1210'],nuit:['Nuit bleue','#8ec5ff','#1b3a6b','#2c2358','#0a0f1c'],sable:['Sable','#f0b78a','#5a3a22','#3f3424','#15100c'],prune:['Prune','#e3a6d8','#4b2150','#1f2f55','#120b15']};
 const apply=()=>{
   const t=themes[prefs.theme]||themes.emeraude;['--g','--c1','--c2','--bg'].forEach((v,i)=>document.documentElement.style.setProperty(v,t[i+1]));document.documentElement.style.setProperty('--ar',prefs.ar+'px');document.body.classList.toggle('nofr',!prefs.fr);save('prefs',prefs)};
@@ -529,13 +538,14 @@ async function read(n){
 
 function play(n){
   let r=reciters[$('reciter').value],swapped='';
-  playing=n;save('last',n);note(n);$('player').classList.remove('idle');
+  playing=n;save('last',n);note(n);karaoke.stop();$('player').classList.remove('idle');
   if(!r){$('now').textContent='Récitateurs indisponibles';return}
   if(!r.list.includes(n)){
     const i=reciters.findIndex(x=>x.list.includes(n));
     if(i<0){$('audio').removeAttribute('src');$('audio').load();$('now').textContent='Aucun récitateur n’a cette sourate';return}
     swapped=' ('+r.name.replace(/\(.*/,'').trim()+' ne l’a pas)';r=reciters[i];$('reciter').value=i;face(r);
   }
+  karaoke.load(n,r);
   const url=audioUrl(n),start=src=>{$('audio').src=src;$('audio').play().catch(()=>{})};
   $('now').textContent=surahs[n-1].englishName+' · '+r.name+swapped;
   if(!isPlus||!offline.includes(url))return start(url);
@@ -545,6 +555,73 @@ function play(n){
     blobUrl=blob?URL.createObjectURL(blob):'';start(blobUrl||url);
   });
 }
+
+// suivi du texte : le mot récité s’allume dans un petit encadré
+const karaoke=(()=>{
+  const box=$('follow'),label=box.querySelector('small'),line=box.querySelector('div'),au=$('audio');
+  let parts=[],timed=false,token=0,at=-1,shown=-1,spans=[],raf=0;
+  const letters=w=>w.replace(/[^\u0621-\u064A\u0671]/g,'').length;
+  // les signes de pause restent collés au mot précédent
+  const split=t=>t.split(/\s+/).filter(Boolean).reduce((a,w)=>{if(!letters(w)&&a.length)a[a.length-1]+=' '+w;else a.push(w);return a},[]);
+  const path=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/?$/,'/').toLowerCase();
+  async function timing(n,r){
+    try{
+      const reads=await get('https://www.mp3quran.net/api/v3/ayat_timing/reads');
+      const rows=d=>Array.isArray(d)?d:Object.values(d).find(Array.isArray)||[];
+      const read=rows(reads).find(x=>path(x.folder_url||'')===path(r.server));
+      return read?rows(await get(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${n}&read=${read.id}`)):[];
+    }catch{return []}
+  }
+  function stop(){token++;parts=[];at=shown=-1;line.replaceChildren();box.classList.add('empty')}
+  async function load(n,r){
+    const mine=++token;
+    try{
+      const [{data},times]=await Promise.all([get(textUrl(n)),timing(n,r)]);
+      if(mine!==token)return;
+      parts=data[0].ayahs.map((a,i)=>({ayah:i+1,words:split(a.text)}));
+      // la basmala du début a son propre passage
+      if(n!==1&&n!==9&&parts[0].words.length>4)parts.unshift({ayah:0,words:parts[0].words.splice(0,4)});
+      const by=Object.fromEntries(times.map(t=>[+t.ayah,t]));
+      timed=parts.every(p=>!p.ayah||by[p.ayah]);
+      if(timed)parts.forEach(p=>{const t=by[p.ayah];p.start=t?t.start_time/1000:0;p.end=t?t.end_time/1000:by[1].start_time/1000});
+      box.classList.remove('empty');draw();
+    }catch{if(mine===token)box.classList.add('empty')}
+  }
+  function draw(){
+    if(!parts.length||!document.body.classList.contains('following'))return;
+    let now=au.currentTime,i=0,frac=0;
+    if(timed){
+      while(i<parts.length-1&&now>=parts[i+1].start)i++;
+      frac=(now-parts[i].start)/(parts[i].end-parts[i].start||1);
+    }else if(au.duration){
+      // sans minutage : répartition selon la longueur des mots
+      const size=parts.map(p=>p.words.reduce((a,w)=>a+letters(w)+1,0));
+      let x=now/au.duration*size.reduce((a,b)=>a+b,0);
+      while(i<size.length-1&&x>=size[i]){x-=size[i];i++}
+      frac=x/size[i];
+    }
+    const p=parts[i];
+    if(i!==shown){
+      shown=i;at=-1;spans=p.words.map(w=>el('span','',w));
+      line.replaceChildren(...spans.flatMap(e=>[e,' ']));box.scrollTop=0;
+      label.textContent=(p.ayah?'Verset '+p.ayah:'Basmala')+(timed?'':' · suivi approximatif');
+    }
+    const total=p.words.reduce((a,w)=>a+letters(w)+1,0);
+    let x=Math.max(0,Math.min(.999,frac))*total,k=0;
+    while(k<p.words.length-1&&x>=letters(p.words[k])+1){x-=letters(p.words[k])+1;k++}
+    if(k===at)return;
+    at=k;spans.forEach((e,j)=>e.className=j<k?'said':j===k?'now':'');
+    box.scrollTo({top:spans[k].offsetTop-box.clientHeight/2,behavior:'smooth'});
+  }
+  const loop=()=>{draw();raf=au.paused?0:requestAnimationFrame(loop)};
+  au.addEventListener('play',()=>{if(!raf)loop()});
+  ['seeked','loadedmetadata','timeupdate'].forEach(e=>au.addEventListener(e,draw));
+  const show=on=>{document.body.classList.toggle('following',on);$('bFollow').setAttribute('aria-pressed',on);shown=-1;draw()};
+  $('bFollow').onclick=()=>{prefs.follow=!prefs.follow;save('prefs',prefs);show(prefs.follow)};
+  box.classList.add('empty');
+  return {load,stop,show};
+})();
+karaoke.show(prefs.follow);
 
 $('tabSet').onclick=settings;$('tabTools').onclick=toolsPage;
 $('tabHome').onclick=home;
