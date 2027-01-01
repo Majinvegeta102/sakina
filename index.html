@@ -71,9 +71,9 @@ body.reading .verse{text-align:right}
 body.reading .verse [lang=ar]{font-family:'Amiri Quran','Amiri','Geeza Pro',serif}
 .vn{display:block;color:var(--m);font-size:15px}
 nav{position:fixed!important;top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom));left:12px;right:12px;max-width:600px;margin:0 auto!important;z-index:6}
-nav button{font-size:12px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px}
+nav button{min-width:0;font-size:11px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px}
 nav button::before{font-size:20px;line-height:1.1}
-#tabHome::before{content:'⌂'}#tabAll::before{content:'☰'}#tabPl::before{content:'♫'}#tabFav::before{content:'☆'}#tabSet::before{content:'⚙︎'}
+#tabHome::before{content:'⌂'}#tabAll::before{content:'☰'}#tabPl::before{content:'♫'}#tabFav::before{content:'☆'}#tabSet::before{content:'⚙︎'}#tabTools::before{content:'✦'}
 body{padding-bottom:280px}
 #player{bottom:calc(84px + env(safe-area-inset-bottom))}
 body:not(.reading) #player.idle{display:none}
@@ -88,6 +88,10 @@ h1,h2{font-family:Georgia,'Times New Roman',serif}
 .head{display:block;padding:0;font-family:Georgia,serif;font-size:24px;margin:16px 0 12px}
 .tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.tiles .card{padding:12px 6px;text-align:center}.tiles b{display:block;font-size:24px;color:var(--g)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cols button{text-align:left;min-height:96px;margin:0}.cols small{display:block;margin-top:6px}
+.tool{padding:20px;margin-bottom:14px;text-align:center}
+.tool h2{margin:6px 0 0}
+.tool-ic{font-size:40px}
+.tool .cta,.tool select{width:100%}
 /* tasbih */
 .tb-back{padding:0}
 .tb-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:6px 20px;scrollbar-width:none}
@@ -123,7 +127,7 @@ body{background:transparent!important}html{background:var(--bg,#0b1210)}
 </head>
 <body>
 <button id="back" aria-label="Retour">‹</button>
-<nav class="glass" aria-label="Menu"><button id="tabHome" class="on">Accueil</button><button id="tabAll">Sourates</button><button id="tabPl">Playlists</button><button id="tabFav">Repères</button><button id="tabSet">Réglages</button></nav>
+<nav class="glass" aria-label="Menu"><button id="tabHome" class="on">Accueil</button><button id="tabAll">Sourates</button><button id="tabPl">Playlists</button><button id="tabFav">Repères</button><button id="tabTools">Outils</button><button id="tabSet">Réglages</button></nav>
 <h1 id="title">Sakina</h1>
 <div id="tools">
 <select id="reciter" aria-label="Récitateur"><option>Chargement des récitateurs…</option></select>
@@ -224,10 +228,10 @@ function portrait(r,f){
   const id=r.key.split('-')[0];img.onerror=()=>img.remove();img.src=photos[id]||`recitateurs/${id}.jpg`;return f;
 }
 const face=r=>portrait(r,$('face'));
-const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabFav','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
+const mark=id=>{document.body.classList.remove('reading');['tabHome','tabAll','tabPl','tabFav','tabTools','tabSet'].forEach(t=>$(t).className=t===id?'on':'')};
 
 const dayKey=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('fr-CA')};
-let days=load('days',[]),recent=load('recent',[]),timer=0;
+let days=load('days',[]),recent=load('recent',[]),timer=0,sleepFor=0;
 function note(n){
   if(!days.includes(dayKey())){days=[...days.slice(-400),dayKey()];save('days',days)}
   recent=[n,...recent.filter(x=>x!==n)].slice(0,4);save('recent',recent);
@@ -237,10 +241,10 @@ const SETS=[['Pour le soir',[32,36,67]],['Courtes à apprendre',[103,108,112,113
 
 const DHIKR=[['سُبْحَانَ ٱللَّٰهِ','SubhanAllah','Gloire à Allah'],['ٱلْحَمْدُ لِلَّٰهِ','Alhamdulillah','Louange à Allah'],['ٱللَّٰهُ أَكْبَرُ','Allahu akbar','Allah est le plus Grand'],['لَا إِلَٰهَ إِلَّا ٱللَّٰهُ','La ilaha illallah','Il n’y a de divinité qu’Allah'],['أَسْتَغْفِرُ ٱللَّٰهَ','Astaghfirullah','Je demande pardon à Allah']];
 function tasbih(){
-  opened=0;mark('tabHome');$('tools').hidden=true;$('title').textContent='Tasbih';
+  opened=0;mark('tabTools');$('tools').hidden=true;$('title').textContent='Tasbih';
   const st=Object.assign({i:0,goal:33,prayer:false,c:[0,0,0,0,0],day:'',today:0},load('tasbih2',{}));
   if(st.day!==dayKey()){st.day=dayKey();st.today=0}
-  const back=el('button','tb-back','‹ Accueil');back.onclick=home;
+  const back=el('button','tb-back','‹ Outils');back.onclick=toolsPage;
   const chips=el('div','tb-chips'),goals=el('div','tb-seg');
   const ar=el('p','tb-ar'),name=el('p','tb-name'),mean=el('p','muted tb-mean');ar.lang='ar';ar.dir='rtl';
   const dial=el('button','tb-dial');dial.setAttribute('aria-label','Compter');
@@ -292,15 +296,22 @@ function extras(){
   const day=el('div','card');day.append(el('small','','Verset du jour…'));verse(day);
   const cols=el('div','cols');
   SETS.forEach(([t,l])=>{const b=el('button','card');b.append(el('span','',t),el('small','',l.length+' sourates · écouter'));b.onclick=()=>{queue=l;play(l[0]);read(l[0])};cols.append(b)});
-  const tools=el('div','card'),tb=el('button','cta','Compteur de tasbih'),sleep=el('select');
-  sleep.setAttribute('aria-label','Minuteur de sommeil');[[0,'Minuteur de sommeil : arrêté'],[10,'Arrêter dans 10 min'],[20,'Arrêter dans 20 min'],[30,'Arrêter dans 30 min']].forEach(([v,t])=>sleep.add(new Option(t,v)));
-  sleep.style.width='100%';sleep.onchange=()=>{clearTimeout(timer);if(+sleep.value)timer=setTimeout(()=>$('audio').pause(),sleep.value*6e4)};
-  tb.onclick=tasbih;tools.append(sleep,tb);
   const out=[stats,day];
   const last=recent.filter(n=>surahs[n-1]);
   if(last.length)out.push(el('h2','','Écoutées récemment'),...last.map(n=>{const row=el('div','row'),b=surahButton(n);b.onclick=()=>{queue=null;play(n);read(n)};row.append(b);return row}));
-  out.push(el('h2','','Collections'),cols,el('h2','','Outils'),tools);
+  out.push(el('h2','','Collections'),cols);
   return out;
+}
+
+function toolsPage(){
+  opened=0;mark('tabTools');$('tools').hidden=true;$('title').textContent='Outils';
+  const tile=(icon,title,text)=>{const c=el('div','card tool');c.append(el('span','tool-ic',icon),el('h2','',title),el('p','muted',text));return c};
+  const count=tile('📿','Tasbih','Compteur d’invocations avec objectifs.'),open=el('button','cta','Ouvrir le compteur');open.onclick=tasbih;count.append(open);
+  const rest=tile('🌙','Minuteur de sommeil','Arrête la récitation automatiquement.'),sleep=el('select');
+  sleep.setAttribute('aria-label','Minuteur de sommeil');[[0,'Arrêté'],[10,'Dans 10 min'],[20,'Dans 20 min'],[30,'Dans 30 min'],[60,'Dans 1 heure']].forEach(([v,t])=>sleep.add(new Option(t,v)));
+  sleep.value=sleepFor;sleep.onchange=()=>{clearTimeout(timer);sleepFor=+sleep.value;if(sleepFor)timer=setTimeout(()=>{$('audio').pause();sleepFor=0;if(sleep.isConnected)sleep.value=0},sleepFor*6e4)};
+  rest.append(sleep);
+  $('view').replaceChildren(count,rest);scrollTo(0,0);
 }
 
 function home(){
@@ -520,7 +531,7 @@ function play(n){
   });
 }
 
-$('tabSet').onclick=settings;
+$('tabSet').onclick=settings;$('tabTools').onclick=toolsPage;
 $('tabHome').onclick=home;
 $('tabPl').onclick=playlists;
 apply();
