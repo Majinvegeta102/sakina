@@ -349,7 +349,20 @@ function home(){
   const more=el('button','head','Tous les récitateurs ›');more.onclick=playlists;
   const views=[top,el('h2','','Sourate du vendredi'),kahf,more,strip];
   views.push(...extras());
-  $('view').replaceChildren(...views);scrollTo(0,0);
+  // recherche : sourates et récitateurs, les résultats remplacent l’accueil
+  const find=el('input'),found=el('div'),body=el('div');find.type='search';find.placeholder='Chercher une sourate ou un récitateur';find.setAttribute('aria-label',find.placeholder);
+  body.append(...views);
+  find.oninput=()=>{
+    const text=find.value.trim(),t=norm(text),low=text.toLowerCase();body.hidden=!!text;found.hidden=!text;if(!text){found.replaceChildren();return}
+    const bare=x=>x.normalize('NFD').replace(/\p{M}/gu,'');
+    const su=surahs.filter(x=>String(x.number)===text||(t&&norm(x.englishName).includes(t))||bare(x.name).includes(bare(text))).slice(0,30);
+    const re=reciters.map((r,i)=>[r,i]).filter(([r])=>r.name.toLowerCase().includes(low)||(t&&norm(r.name).includes(t))||(r.cal||'').includes(text)).slice(0,20);
+    const out=[];
+    if(su.length)out.push(el('h2','','Sourates'),...su.map(x=>{const row=el('div','row'),b=surahButton(x.number);b.onclick=()=>{queue=null;read(x.number);play(x.number)};row.append(b);return row}));
+    if(re.length)out.push(el('h2','','Récitateurs'),...re.map(([r,i])=>{const row=el('div','row'),b=el('button','open'),f=el('span','face');f.setAttribute('aria-hidden','true');b.append(portrait(r,f),el('span','',r.name));b.onclick=()=>{playlists();playlist(i)};row.append(b);return row}));
+    found.replaceChildren(...(out.length?out:[el('p','muted','Aucun résultat.')]));
+  };
+  $('view').replaceChildren(find,found,body);scrollTo(0,0);
 }
 
 function playlists(){
