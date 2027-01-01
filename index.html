@@ -143,15 +143,20 @@ body{background:transparent!important}html{background:var(--bg,#0b1210)}
 #seg button{flex:1;border-radius:22px}
 #seg button[aria-pressed=true]{background:var(--g);color:#14201c;font-weight:600}
 .more{display:block;margin:12px auto;padding:0 22px}
-#follow{display:none;position:relative;max-height:128px;overflow:hidden;margin:-2px 0 10px;padding:8px 12px;text-align:center;border-radius:20px;border:1px solid color-mix(in srgb,var(--g) 40%,transparent);background:rgba(0,0,0,.28)}
+#follow{display:none;position:relative;margin:-2px 0 10px;padding:8px 12px;text-align:center;border-radius:20px;border:1px solid color-mix(in srgb,var(--g) 40%,transparent);background:rgba(0,0,0,.28)}
 body.reading.following #follow:not(.empty){display:block}
 #follow small{display:block;font-size:11px}
-#follow div{font-family:'Amiri Quran','Amiri','Geeza Pro',serif;font-size:27px;line-height:1.9}
+#follow div{position:relative;overflow:hidden}
+#follow [lang=ar]{max-height:104px;font-family:'Amiri Quran','Amiri','Geeza Pro',serif;font-size:27px;line-height:1.9}
 #follow span{display:inline-block;color:rgba(242,244,238,.35);transition:color .2s,transform .2s,text-shadow .2s}
 #follow span.said{color:#f2f4ee}
 #follow span.now{color:var(--g);transform:scale(1.14);text-shadow:0 0 14px color-mix(in srgb,var(--g) 70%,transparent)}
+#follow .fph{font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;max-height:48px}
+#follow .fph span{transform:none;text-shadow:none}
+#follow .fph span.now{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.noph #follow .fph{display:none}
 #bFollow[aria-pressed=true]{color:var(--g)}
-body.reading.following{padding-bottom:460px}
+body.reading.following{padding-bottom:500px}
 </style>
 </head>
 <body>
@@ -164,7 +169,7 @@ body.reading.following{padding-bottom:460px}
 <input id="search" type="search" placeholder="Nom ou numéro de sourate" aria-label="Rechercher">
 </div>
 <main id="view"><p class="muted">Chargement…</p></main>
-<div id="player" class="glass idle"><div id="follow" aria-label="Suivi du texte"><small></small><div lang="ar" dir="rtl"></div></div><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
+<div id="player" class="glass idle"><div id="follow" aria-label="Suivi du texte"><small></small><div lang="ar" dir="rtl"></div><div class="fph"></div></div><div class="who"><span class="face" id="face" aria-hidden="true">♪</span><div id="now" aria-live="polite"></div><button id="mini" aria-label="Lecture ou pause">▶</button></div><div class="full ctl">
 <button id="speed" aria-label="Vitesse">1x</button><button id="rw" aria-label="Reculer de 10 secondes">↺10</button><button id="prev" aria-label="Sourate précédente"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 12l10-7v14zM1 12l10-7v14z"/></svg></button>
 <button id="pp" aria-label="Lecture ou pause">▶</button><button id="next" aria-label="Sourate suivante"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 12L3 19V5zM23 12l-10 7V5z"/></svg></button><button id="fw" aria-label="Avancer de 10 secondes">10↻</button></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
@@ -621,16 +626,18 @@ const phon=(()=>{
     if(w.replace(/[^\u0621-\u064A]/g,'').includes('لله'))out=out.replace(/lah/,'lâh');
     return {t:out,link};
   }
-  return text=>{
+  const groups=text=>{
     const words=text.split(/\s+/).filter(w=>/[\u0621-\u064A\u0671]/.test(w)),out=[];
     words.forEach((w,k)=>{
-      const joined=k>0&&/^[وفبكل]?[\u064E\u0650]?ٱ/.test(w)===false&&w.startsWith('ٱ');
       const r=word(w,k===0,k===words.length-1);
-      if(k>0&&w.startsWith('ٱ'))out[out.length-1]+=(r.link?r.link+'-':'-')+r.t;
-      else out.push(r.t);
+      if(k>0&&w.startsWith('ٱ')){const g=out.at(-1);g.t+=(r.link?r.link+'-':'-')+r.t;g.n++}
+      else out.push({t:r.t,n:1});
     });
-    const s=out.join(' ');return s.charAt(0).toUpperCase()+s.slice(1);
+    if(out[0])out[0].t=out[0].t.charAt(0).toUpperCase()+out[0].t.slice(1);
+    return out;
   };
+  const text=t=>groups(t).map(g=>g.t).join(' ');
+  text.groups=groups;return text;
 })();
 // choisir ce qu’on lit sous chaque verset
 function langBar(){
@@ -679,8 +686,8 @@ function play(n){
 
 // suivi du texte : le mot récité s’allume dans un petit encadré
 const karaoke=(()=>{
-  const box=$('follow'),label=box.querySelector('small'),line=box.querySelector('div'),au=$('audio');
-  let parts=[],timed=false,token=0,at=-1,shown=-1,spans=[],raf=0;
+  const box=$('follow'),label=box.querySelector('small'),line=box.querySelector('div'),latin=box.querySelector('.fph'),au=$('audio');
+  let parts=[],timed=false,token=0,at=-1,shown=-1,spans=[],said=[],raf=0;
   const letters=w=>w.replace(/[^\u0621-\u064A\u0671]/g,'').length;
   // les signes de pause restent collés au mot précédent
   const split=t=>t.split(/\s+/).filter(Boolean).reduce((a,w)=>{if(!letters(w)&&a.length)a[a.length-1]+=' '+w;else a.push(w);return a},[]);
@@ -693,7 +700,7 @@ const karaoke=(()=>{
       return read?rows(await get(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${n}&read=${read.id}`)):[];
     }catch{return []}
   }
-  function stop(){token++;parts=[];at=shown=-1;line.replaceChildren();box.classList.add('empty')}
+  function stop(){token++;parts=[];at=shown=-1;line.replaceChildren();latin.replaceChildren();box.classList.add('empty')}
   async function load(n,r){
     const mine=++token;
     try{
@@ -724,7 +731,10 @@ const karaoke=(()=>{
     const p=parts[i];
     if(i!==shown){
       shown=i;at=-1;spans=p.words.map(w=>el('span','',w));
-      line.replaceChildren(...spans.flatMap(e=>[e,' ']));box.scrollTop=0;
+      line.replaceChildren(...spans.flatMap(e=>[e,' ']));line.scrollTop=latin.scrollTop=0;
+      // said[j] : le groupe phonétique du mot arabe j
+      const parts2=phon.groups(p.words.join(' ')).map(g=>({e:el('span','',g.t),n:g.n}));
+      said=parts2.flatMap(g=>Array(g.n).fill(g.e));latin.replaceChildren(...parts2.flatMap(g=>[g.e,' ']));
       label.textContent=(p.ayah?'Verset '+p.ayah:'Basmala')+(timed?'':' · suivi approximatif');
     }
     const total=p.words.reduce((a,w)=>a+letters(w)+1,0);
@@ -732,7 +742,9 @@ const karaoke=(()=>{
     while(k<p.words.length-1&&x>=letters(p.words[k])+1){x-=letters(p.words[k])+1;k++}
     if(k===at)return;
     at=k;spans.forEach((e,j)=>e.className=j<k?'said':j===k?'now':'');
-    box.scrollTo({top:spans[k].offsetTop-box.clientHeight/2,behavior:'smooth'});
+    const cur=said[k];
+    [...latin.children].forEach((e,j,all)=>e.className=e===cur?'now':j<all.indexOf(cur)?'said':'');
+    [[line,spans[k]],[latin,cur]].forEach(([b,e])=>{if(e)b.scrollTo({top:e.offsetTop-b.clientHeight/2+e.offsetHeight/2,behavior:'smooth'})});
   }
   const loop=()=>{draw();raf=au.paused?0:requestAnimationFrame(loop)};
   au.addEventListener('play',()=>{if(!raf)loop()});
